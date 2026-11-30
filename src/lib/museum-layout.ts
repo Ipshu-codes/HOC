@@ -305,7 +305,8 @@ function artwork(
   const border = MUSEUM.matBorder + MUSEUM.frameBorder;
   const frameHeight = height + 2 * border;
   const frameWidth = width + 2 * border;
-  const description = descriptionPanel(entry.photo.alt, frameWidth, frameHeight, lang);
+  const caption = entry.photo.alt;
+  const description = descriptionPanel(caption, frameWidth, frameHeight, lang);
   const lateral = entry.side * (layout.innerHalfWidth + MUSEUM.frameDepth / 2 - MOUNT_CLEARANCE);
   return {
     key: `art-${entry.index}`,
@@ -318,7 +319,7 @@ function artwork(
     rotationY: pathYaw(layout, entry.s) - entry.side * Math.PI / 2,
     width,
     height,
-    caption: entry.photo.alt,
+    caption,
     lang,
     description,
   };

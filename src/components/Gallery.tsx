@@ -1,8 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import PhotoView from "@/components/PhotoView";
 import MuseumErrorBoundary from "@/components/gallery/MuseumErrorBoundary";
@@ -10,6 +11,7 @@ import { MUSEUM_COMPACT_QUERY, REDUCED_MOTION_QUERY, useMediaQuery } from "@/lib
 import { formatNumber, formatYear } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
 import type { GalleryPhoto } from "@/lib/images";
+import { fetchCommunityPhotos } from "@/lib/contributions-client";
 import { carriedTo, forgetCarried, useLanguageCarry } from "@/lib/language-switch";
 import { INITIAL_POSE } from "@/lib/museum-layout";
 import type { WorldPose } from "@/lib/museum-world";
@@ -134,9 +136,13 @@ function MuseumLoading() {
  * The chosen view is remembered for the visit. No new words are introduced: the third view control
  * uses existing DOM text plus numerals, which the text lock does not count as words.
  */
-export default function Gallery({ lang, photos, sites, credit, year, labels, requestedSite = null, readMore, museum = true }: GalleryProps) {
+export default function Gallery({ lang, photos: curatedPhotos, sites, credit, year, labels, requestedSite = null, readMore, museum = true }: GalleryProps) {
   const pathname = usePathname();
   const showFilter = sites.length > 1;
+  const [communityPhotos, setCommunityPhotos] = useState<GalleryPhoto[]>([]);
+  const [communityUnavailable, setCommunityUnavailable] = useState(false);
+  const [communityPhotosReady, setCommunityPhotosReady] = useState(false);
+  const photos = useMemo(() => [...curatedPhotos, ...communityPhotos], [curatedPhotos, communityPhotos]);
 
   // ?site=nanak-math preselects a tab (links from the detail pages use it).
   const preselected = showFilter && requestedSite && sites.some((site) => site.slug === requestedSite) ? requestedSite : "all";
@@ -150,6 +156,34 @@ export default function Gallery({ lang, photos, sites, credit, year, labels, req
     const index = arrival?.photo ? list.findIndex((photo) => photo.thumb.src === arrival.photo) : -1;
     return index >= 0 ? { index, from: null } : null;
   });
+  const visitorInteracted = useRef(false);
+  const carryOnLoad = useRef({ photo: arrival?.photo ?? null, filter, curatedPhotos });
+  useEffect(() => {
+    let active = true;
+    fetchCommunityPhotos()
+      .then((loaded) => {
+        if (!active) return;
+        setCommunityPhotos(loaded);
+        setCommunityPhotosReady(true);
+        const carried = carryOnLoad.current;
+        if (!visitorInteracted.current && carried.photo) {
+          const all = [...carried.curatedPhotos, ...loaded];
+          const list = carried.filter === "all" ? all : all.filter((photo) => photo.site === carried.filter);
+          const index = list.findIndex((photo) => photo.thumb.src === carried.photo);
+          if (index >= 0) setOpen({ index, from: null });
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Could not load approved visitor photos.", error);
+        if (active) {
+          setCommunityUnavailable(true);
+          setCommunityPhotosReady(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const captionId = useId();
   const roomId = useId();
   const viewId = useId();
@@ -193,7 +227,10 @@ export default function Gallery({ lang, photos, sites, credit, year, labels, req
   const siteName = new Map(sites.map((site) => [site.slug, site.name]));
   const shown = filter === "all" ? photos : photos.filter((photo) => photo.site === filter);
   useLanguageCarry((carry) => {
-    carry.gallery = { filter, photo: open ? (shown[open.index]?.thumb.src ?? null) : null };
+    carry.gallery = {
+      filter,
+      photo: open ? (shown[open.index]?.thumb.src ?? null) : visitorInteracted.current ? null : arrival?.photo ?? null,
+    };
   });
   useEffect(() => {
     forgetCarried("gallery");
@@ -217,6 +254,7 @@ export default function Gallery({ lang, photos, sites, credit, year, labels, req
   }));
 
   function choose(slug: string) {
+    visitorInteracted.current = true;
     setFilter(slug);
     lastIndexRef.current = 0;
     setActiveIndex(0);
@@ -230,6 +268,7 @@ export default function Gallery({ lang, photos, sites, credit, year, labels, req
   /** A frame grows briefly under the finger/cursor, then hands off to the existing gliding photo view. */
   const openPhoto = (index: number, from: HTMLElement | null, zoom?: HTMLElement | null) => {
     if (zooming.current) return;
+    visitorInteracted.current = true;
     if (!zoom || !from || reducedMotion()) {
       setOpen({ index, from });
       return;
@@ -454,6 +493,12 @@ export default function Gallery({ lang, photos, sites, credit, year, labels, req
 
   return (
     <>
+      <div className="wrap flex flex-wrap items-center justify-between gap-3 pt-3">
+        {communityUnavailable && <p role="status" className="text-sm text-brick">{labels.communityUnavailable}</p>}
+        <Link href={`/${lang}/contribute/`} prefetch={false} className="rounded-full border border-crimson px-4 py-2 font-bold text-crimson hover:bg-crimson hover:text-white">
+          {labels.contribute}
+        </Link>
+      </div>
       {/* One toolbar row: the photo count, the site filter (their collections line), the view pill.
           Phones: the filter on its own row above. Site tabs show the real site names from content, so
           they are understandable without decoding room numbers. The third view control reuses the
@@ -546,10 +591,10 @@ export default function Gallery({ lang, photos, sites, credit, year, labels, req
                   }}
                   onLoad={(event) => event.currentTarget.removeAttribute("data-loading")}
                 />
-                <span className="list-caption leading-snug">{photo.alt}</span>
+                <span className="list-caption leading-snug">{photo.contribution?.story ?? photo.alt}</span>
                 <span className="list-meta mono muted md:text-right">
                   {siteName.get(photo.site)}
-                  {year !== null && (
+                  {year !== null && !photo.contribution && (
                     <>
                       <span aria-hidden="true"> · </span>
                       <span className="sr-only">, </span>
@@ -574,6 +619,7 @@ export default function Gallery({ lang, photos, sites, credit, year, labels, req
             <MuseumErrorBoundary onError={failMuseum}>
               <MuseumCanvas
                 photos={photos}
+                photosReady={communityPhotosReady}
                 sites={sites}
                 filter={filter}
                 lang={lang}
@@ -591,6 +637,7 @@ export default function Gallery({ lang, photos, sites, credit, year, labels, req
                   previous: labels.lightbox.Previous,
                   next: labels.lightbox.Next,
                   readMore,
+                  community: labels.lightbox,
                 }}
                 heritageBase={`/${lang}/heritage/`}
                 credit={credit}
@@ -703,7 +750,7 @@ export default function Gallery({ lang, photos, sites, credit, year, labels, req
       )}
 
       {/* The page's existing credit line, now a small plaque under the wall/places. */}
-      {credit && <p className="wrap wall-credit">{credit}</p>}
+      {credit && communityPhotos.length === 0 && <p className="wrap wall-credit">{credit}</p>}
 
       {open && (
         <PhotoView
@@ -714,6 +761,7 @@ export default function Gallery({ lang, photos, sites, credit, year, labels, req
           siteName={siteName}
           labels={labels.lightbox}
           onIndexChange={(index) => {
+            visitorInteracted.current = true;
             setOpen((value) => (value ? { ...value, index } : value));
             if (useMuseum) {
               // Lightbox paging changes the spotlight, never the camera the visitor walked to.
@@ -723,6 +771,7 @@ export default function Gallery({ lang, photos, sites, credit, year, labels, req
             else stepTo(index, "auto");
           }}
           onClose={() => {
+            visitorInteracted.current = true;
             const closingIndex = open.index;
             // PhotoView's FLIP source is an empty proxy here; return focus to the accessible frame.
             // Set the guard now: PhotoView also restores focus synchronously before our deferred call,

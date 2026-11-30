@@ -1,8 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Static export: `next build` writes plain HTML/CSS/JS to `out/` for Cloudflare Pages.
-  // No server features (API routes, server actions, proxy, ISR) are available.
+  // Next.js stays a static export; the separate Cloudflare Pages Functions handle only /api/*.
   output: "export",
   // `/en/gallery` is emitted as `/en/gallery/index.html`, which static hosts serve without rewrites.
   trailingSlash: true,

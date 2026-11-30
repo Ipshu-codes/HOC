@@ -7,6 +7,8 @@ Everything here is either missing from the raw data or needs a human to check it
 - **Mhepi Ajima is published** (13 Nov 2026). History, legends, festivals, architecture and present day now come from the ward's interview with the temple's chief priest (`Mhepi Ajima/mhepi_ajima.docx`), plus the inscriptions and notice boards. Facts still unknown (opening hours, entry fee, photography rules, directions) are left off the page and listed in §1. The sattal fees and committee phone are still off the page until confirmed.
 - **Nanak Math is publishable.** Facts that are still unknown (entry fee, photography rules, etiquette, most festival months) are simply left off the page rather than shown as TODOs. They stay listed in §2 so they can be added later.
 - `npm run build` refuses to run while any content file has `draft: true`, `[PLACEHOLDER` or `[TODO` (`npm run check-content`).
+- The Nepali admin/contribution interface strings added for the visitor-submission workflow need a native-speaker review before launch.
+- Cloudflare Pages needs its D1/R2 bindings and the initial admin secrets configured before submissions can be accepted; see `DEPLOY.md`. Email notifications were intentionally not added; the admin dashboard is the review inbox.
 
 ## 0. Untranscribed audio (Whisper skipped)
 

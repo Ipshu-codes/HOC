@@ -26,7 +26,9 @@ An interactive digital platform designed to preserve, explore, and promote the c
 - ✅ **Contact Page** — Ward office details, email, visiting hours
 - ✅ **Accessibility** — WCAG 2.2 compliant: semantic HTML, keyboard navigation, alt text on all images
 - ✅ **SEO** — Sitemap, robots.txt, meta tags, structured data for search engines
-- ✅ **Static Export** — Pure HTML/CSS/JS (no server-side code, 100% free hosting on Cloudflare Pages)
+- ✅ **Static Pages + Moderation API** — Next.js remains a static export; Cloudflare Pages Functions handle only visitor submissions, admin review and approved photo delivery
+- ✅ **Visitor Contributions** — Visitors can send a photo, story and suggestion for review; approved photos appear in the Gallery and 3D museum without a rebuild
+- ✅ **Admin Review** — Private admin login, pending/published queues, approve/remove controls, and self-service email/password changes
 
 ### Design & UX
 - ✅ **Editorial Minimalism** — Clean layouts, generous whitespace, full-bleed photography
@@ -45,6 +47,7 @@ An interactive digital platform designed to preserve, explore, and promote the c
   - Broken references (unknown people, sources, photos)
   - EXIF metadata in images (privacy check)
 - ✅ **Version Control** — All content in git, collaborative editing with conflict resolution
+- Curated heritage facts stay in `content/`. Visitor submissions live in Cloudflare D1/R2 and are not treated as verified heritage facts until reviewed.
 
 ---
 
@@ -88,6 +91,7 @@ npm run check-content      # Validate Markdown frontmatter & build checks
 npm run fetch-route        # Update walking routes from OpenStreetMap
 npm run lint               # ESLint + TypeScript checks
 npm run typecheck          # Full TypeScript type checking
+npx tsx --test tests/community-image.test.ts tests/contributions-api.test.ts # Upload validation and moderation API
 
 # 📦 Deployment
 npm run build              # Builds static export → out/
@@ -106,6 +110,8 @@ src/
 │   └── [lang]/             # Language-specific routes (/en, /ne)
 │       ├── page.tsx        # Home page
 │       ├── gallery/        # Photo gallery (list/grid/3D museum)
+│       ├── contribute/     # Public photo/story submission
+│       └── admin/          # Authenticated moderation dashboard
 │       ├── heritage/[slug] # Heritage site detail pages
 │       ├── map/            # 3D interactive map
 │       └── contact/        # Contact page
@@ -147,6 +153,8 @@ scripts/                    # Build-time utilities
 ├── verify-output.ts        # Output verification
 └── optimize-images.ts      # Image optimization
 ```
+
+`functions/api/` contains the Cloudflare Pages Functions API, and `migrations/` contains the D1 schema. Configure the D1/R2 bindings and admin secrets as described in [DEPLOY.md](DEPLOY.md) before enabling submissions. Email notifications are not configured; admins review submissions in the dashboard.
 
 **→ [Full structure documentation](docs/PROJECT-STRUCTURE.md)**
 

@@ -82,6 +82,11 @@ export function coverImage(heritage: Heritage): SiteImage {
 export interface GalleryPhoto {
   site: HeritageSlug;
   alt: string;
+  contribution?: {
+    story: string;
+    lang: "en" | "ne";
+    contributor: string | null;
+  };
   /** The 640 px file, with a srcset of the 480 / 640 / 960 px files. */
   thumb: { src: string; srcSet: string; width: number; height: number };
   /** 480 / 640 / 960 / 1280 / 1920 px versions, given to the lightbox so the large files load only when opened. */

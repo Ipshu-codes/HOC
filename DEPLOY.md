@@ -94,6 +94,26 @@ Phones that open the 3D map page directly first see a still picture (`public/ima
 - **Files Cloudflare reads from `out/`:** `_redirects` (`/` → `/en/`) and `_headers` (long caching for `_next/static`, a week for `/images`, basic security headers).
 - **Environment variable `SITE_URL`:** the site's public address, e.g. `https://<project>.pages.dev`. Open Graph (link preview) images use it as their base URL. Without it they point at `http://localhost:3000`.
 
+## Visitor photos and admin setup
+
+The Next.js app still builds to static files in `out/`. Cloudflare Pages detects the repository's root `functions/` directory and runs those Functions only for `/api/*`; `public/_routes.json` keeps other requests on the static Pages CDN. The form/API will report that it is unavailable until the database, image bucket and admin secrets are configured.
+
+The workflow uses Cloudflare Pages Functions, D1 and R2 on the Free plan. No mail provider or paid API is used. Cloudflare plan quotas still apply; keep the project on the Free plan and do not enable paid overages.
+
+1. **Create the D1 database.** In the Cloudflare dashboard, open **Storage & databases → D1 SQL Database**, create a database (for example `ward16-contributions`), open its **Console**, and run the SQL in `migrations/0001_contributions.sql`.
+2. **Create the private photo bucket.** Under **Storage & databases → R2**, create a bucket such as `ward16-contributions`. Do not enable public access; the Functions return an image only when its D1 row is approved, or when an authenticated admin requests it.
+3. **Bind both resources to Pages.** Open the Pages project → **Settings → Functions → Bindings**. Add the D1 database with variable name `DB` and the R2 bucket with variable name `PHOTOS`. Configure bindings for both **Production** and **Preview**. Prefer separate preview resources so test submissions cannot appear in the production gallery.
+4. **Set the three admin secrets.** In Pages **Settings → Variables and Secrets**, add these as secrets (not `NEXT_PUBLIC_*` variables) for the corresponding environment:
+   - `ADMIN_EMAIL`: the developer-provided initial admin email.
+   - `ADMIN_PASSWORD`: the developer-provided initial password (at least 12 characters).
+   - `SESSION_SECRET`: a random secret of at least 32 characters. Generate one locally with Node.js: `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`. Never commit or share the output.
+5. **Deploy again** so the Functions receive the bindings and secrets. Open `/en/admin/` (or `/ne/admin/`); the first admin-session request creates the initial account in D1, storing only a PBKDF2 password hash. Sign in with the configured initial credentials.
+6. **Test moderation on Preview:** submit a photo from `/en/contribute/`, verify that it appears under **Waiting for review** in `/en/admin/`, approve it and confirm it appears in the Gallery and home museum. Then reject it from **Published** and confirm the image is removed. Also test sign-out, login throttling, and changing the admin email/password.
+
+Admins can update their email and password from the dashboard by confirming the current password. These changes do not send an email; the admin dashboard is the review inbox, as no email service was selected. There is no email-based password recovery. If access is lost, a developer can update the three secrets and delete the single row from the D1 `admins` table; the next `/api/auth/session` request will bootstrap the new initial credentials. This does not remove submissions.
+
+`npm run dev` serves the Next.js pages but does not execute Cloudflare Pages Functions. To exercise the API locally, use Wrangler Pages dev with local D1/R2 bindings and the same three secret names; otherwise use a Cloudflare Preview deployment for the end-to-end moderation check.
+
 ## To confirm on the first Cloudflare preview deploy
 
 ### Prefetch files on Windows builds (Next.js 16.4.6)

@@ -51,7 +51,7 @@ two heritage sites:
 
 | Need | Tool |
 |---|---|
-| Framework | **Next.js (App Router) + TypeScript**, built as a **static export** (`output: 'export'`) |
+| Framework | **Next.js (App Router) + TypeScript**, built as a **static export** (`output: 'export'`); Cloudflare Pages Functions provide only the contribution API |
 | UI | **React** components, **Tailwind CSS** |
 | Content | Markdown files in `content/`, parsed with **gray-matter** + **remark/rehype** at build time |
 | Bilingual routing | `app/[lang]/…` with `generateStaticParams` for `en` and `ne` |
@@ -61,13 +61,15 @@ two heritage sites:
 | Images | Pre-optimized to WebP with a **sharp** script (`scripts/optimize-images.ts`); `next/image` with `unoptimized: true` (required for static export) |
 | Fonts | `next/font/google`: *Mukta* (Nepali + English body), *Playfair Display* (English headings) |
 | Contact | A `mailto:` link to the ward office (the Web3Forms form was removed on 17 Nov 2026) |
-| Database (optional, Phase 10 — skipped) | ~~Supabase free tier (PostgreSQL)~~ — not used: contact is by email, and the tap-only chatbot has no unanswered questions |
+| Community contributions | Cloudflare D1 for pending/approved records, R2 for private photo storage, and Pages Functions for moderation and approved-photo delivery |
+| Database (optional, Phase 10 — skipped) | ~~Supabase free tier (PostgreSQL)~~ — not used for contact or chatbot data |
 | Content editing (optional) | **Decap CMS** (free, git-based) |
 | Hosting | **Cloudflare Pages** (free) — deploy the static `out/` folder. Fallback: GitHub Pages |
 | Domain | Free `*.pages.dev` subdomain; later a free `.com.np` / `.org.np` (Mercantile) or `.gov.np` via the municipality |
 
-Do **not** add any service that needs a credit card. Do **not** use Next.js features that need a
-running server (API routes, server actions, middleware, ISR) — the site must work as a static export.
+Do **not** add paid services or API keys that need billing. Keep Next.js output static; the only
+runtime server feature is the Cloudflare Pages Functions API under `/api/` for the reviewed visitor
+photo workflow. Static pages and site content must still build without Next.js server features.
 
 ---
 
@@ -279,6 +281,17 @@ Only do this phase if I ask for it.
    - Add the `NEXT_PUBLIC_*` environment variables
    - Optional: connect a free `.com.np` domain
 2. Run `npm run build` locally and fix all errors, type errors and lint warnings before I deploy.
+
+### Phase 12 — Visitor contributions and admin review
+1. Keep the Next.js site statically exported. Use Cloudflare Pages Functions only for `/api/*`; keep static requests outside the Functions route in `public/_routes.json`.
+2. Store submission metadata and review status in D1 (`migrations/0001_contributions.sql`) and keep uploaded WebP images private in R2 until approved.
+3. Offer bilingual `/[lang]/contribute/` and `/[lang]/admin/` pages. Visitors choose a published heritage site, upload a photo, describe it, add a story and optional suggestion, and choose a public name or anonymous credit.
+4. Require the contributor to confirm photo-sharing permission and consent for identifiable people. Resize/re-encode in the browser, validate WebP dimensions and reject metadata server-side; the admin still reviews consent, accuracy and respectful wording.
+5. Bootstrap the single admin from Cloudflare secrets. Hash passwords with PBKDF2; use a signed, HTTP-only session cookie and protect login with rate limits. Admins can update their own email/password after confirming the current password. A lost password requires a developer reset; there is no email service or email notification.
+6. Only approved photos are returned by the public API and added to the Gallery and the home 3D museum at runtime. They do not modify curated Markdown or become verified historical facts automatically. Rejection hides and deletes the private image.
+7. Keep D1/R2 and Pages Functions within Cloudflare's free-plan quotas. No external mail provider, paid service, or client-visible admin secret.
+
+✅ Verify the WebP metadata/dimension tests, TypeScript, lint and strict static build. On a Cloudflare preview deployment, test an anonymous submission, admin login, pending review, approval, public display, rejection, and email/password change. Confirm the admin API rejects unauthenticated requests.
 
 ---
 

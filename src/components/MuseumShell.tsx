@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
 import Gallery from "@/components/Gallery";
 import MuseumTopBar from "@/components/MuseumTopBar";
@@ -11,6 +11,7 @@ import type { MuseumPhase } from "@/components/gallery/MuseumCanvas";
 import { MUSEUM_COMPACT_QUERY, REDUCED_MOTION_QUERY, useMediaQuery } from "@/lib/breakpoints";
 import type { Dictionary } from "@/lib/i18n";
 import type { GalleryPhoto } from "@/lib/images";
+import { fetchCommunityPhotos } from "@/lib/contributions-client";
 import { carriedTo, forgetCarried, panelPosition, restorePanelPosition, useLanguageCarry } from "@/lib/language-switch";
 import { EXHIBIT_START_POSE, type ExhibitInput, type WorldPose } from "@/lib/museum-world";
 import { useWebGL } from "@/lib/webgl";
@@ -73,9 +74,34 @@ export default function MuseumShell({ lang, photos, sites, credit, year, gallery
   const [introGone, setIntroGone] = useState(Boolean(arrival?.museum?.started));
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
+  const [communityPhotos, setCommunityPhotos] = useState<GalleryPhoto[]>([]);
+  const [communityUnavailable, setCommunityUnavailable] = useState(false);
+  const [communityPhotosReady, setCommunityPhotosReady] = useState(false);
+  const museumPhotos = useMemo(() => [...photos, ...communityPhotos], [photos, communityPhotos]);
   const [activeIndex, setActiveIndex] = useState(-1);
   const useCanvas = webgl && !failed;
   const phase: MuseumPhase = !home ? "backdrop" : started ? "explore" : "intro";
+
+  useEffect(() => {
+    let active = true;
+    fetchCommunityPhotos()
+      .then((loaded) => {
+        if (active) {
+          setCommunityPhotos(loaded);
+          setCommunityPhotosReady(true);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Could not load approved visitor photos for the museum.", error);
+        if (active) {
+          setCommunityUnavailable(true);
+          setCommunityPhotosReady(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // The menu marks the page being shown; a heritage site's own page belongs to "Heritages".
   const current =
@@ -144,7 +170,8 @@ export default function MuseumShell({ lang, photos, sites, credit, year, gallery
         {useCanvas ? (
           <MuseumErrorBoundary onError={fail}>
             <MuseumCanvas
-              photos={photos}
+              photos={museumPhotos}
+              photosReady={communityPhotosReady}
               sites={sites}
               filter="all"
               lang={lang}
@@ -173,6 +200,7 @@ export default function MuseumShell({ lang, photos, sites, credit, year, gallery
                 hint: labels.hint,
                 aboutWard: labels.aboutWard,
                 readMore: labels.readMore,
+                community: galleryLabels.lightbox,
               }}
               credit={credit}
               poseRef={poseRef}
@@ -214,6 +242,11 @@ export default function MuseumShell({ lang, photos, sites, credit, year, gallery
                 </button>
               )}
             </div>
+            {home && communityUnavailable && (
+              <p role="alert" className="fixed top-20 right-4 z-20 max-w-xs rounded-xl border border-gold/60 bg-cream p-3 text-sm text-brick shadow-lg">
+                {galleryLabels.communityUnavailable}
+              </p>
+            )}
             {started && !useCanvas && (
               <div className="museum-fallback">
                 <Gallery lang={lang} photos={photos} sites={sites} credit={credit} year={year} labels={galleryLabels} />

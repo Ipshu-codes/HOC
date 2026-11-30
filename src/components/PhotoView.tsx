@@ -186,7 +186,16 @@ export default function PhotoView({ photos, index, from, credit, siteName, label
           <p className="d-4 mt-2" style={{ textTransform: "none" }}>
             {photo.alt}
           </p>
-          {credit && <p className="mono muted mt-4">{credit}</p>}
+          {photo.contribution && (
+            <div className="mt-4 space-y-2 text-sm">
+              <p className="mono muted">{labels.communityContribution}</p>
+              <p>{photo.contribution.contributor ? labels.sharedBy.replace("{name}", photo.contribution.contributor) : labels.sharedAnonymously}</p>
+              <p className="mono muted">{labels.storyLanguage.replace("{language}", photo.contribution.lang === "ne" ? labels.nepali : labels.english)}</p>
+              <h2 className="font-bold text-brick">{labels.visitorStory}</h2>
+              <p className="whitespace-pre-wrap">{photo.contribution.story}</p>
+            </div>
+          )}
+          {credit && !photo.contribution && <p className="mono muted mt-4">{credit}</p>}
           <div className="mt-8 flex flex-wrap gap-2">
             <button type="button" className={buttonClass} disabled={index === 0} onClick={() => go(-1)}>
               <span aria-hidden="true">←</span> {labels.Previous}

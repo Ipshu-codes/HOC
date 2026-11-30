@@ -63,6 +63,14 @@ export interface MuseumLabels {
   videoPause?: string;
   /** The narrated wing's Listen control (exhibit.narration). */
   narration?: NarrationLabels;
+  community?: {
+    visitorStory: string;
+    sharedBy: string;
+    sharedAnonymously: string;
+    storyLanguage: string;
+    english: string;
+    nepali: string;
+  };
 }
 
 /** intro: the slow walk before Start Exploring; explore: the visitor walks; backdrop: still and
@@ -77,6 +85,8 @@ export interface MuseumApi {
 interface MuseumCanvasProps {
   /** All photos for this build; `filter` picks the flat, shown subset. */
   photos: GalleryPhoto[];
+  /** Dynamic visitor photos have been loaded, so carried photo selections can be restored. */
+  photosReady: boolean;
   sites: { slug: string; name: string }[];
   filter: string;
   lang: Locale;
@@ -1071,7 +1081,7 @@ export default function MuseumCanvas(props: MuseumCanvasProps) {
   const [arrival] = useState(() => carriedTo(pathname)?.museum);
   useEffect(() => {
     forgetCarried("museum");
-    if (!arrival || !exhibit) return;
+    if (!arrival || !exhibit || !props.photosReady) return;
     // On the next frame, once the canvas is in place: the camera (already back where it stood)
     // then makes its usual short approach to the picture.
     const frame = requestAnimationFrame(() => {
@@ -1082,7 +1092,7 @@ export default function MuseumCanvas(props: MuseumCanvasProps) {
     return () => cancelAnimationFrame(frame);
     // Once, on arriving; later changes of world or focus handlers must not reopen it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [arrival]);
+  }, [arrival, props.photosReady]);
   // The story belongs to its wing: walking out of it, or opening a page over the museum, stops it.
   const narratedArt = Boolean(narration && focusedArt?.art.photo.site === narration.site);
   const inStory = Boolean(narration && explore && (wing?.key === narration.site || narratedArt));
@@ -1239,7 +1249,24 @@ export default function MuseumCanvas(props: MuseumCanvasProps) {
           </button>
           {focusedArt && <p className="mono muted mt-4">{siteName.get(focusedArt.art.photo.site)}</p>}
           <p className="museum-card-caption mt-2">{focusedArt ? focusedArt.art.caption : focusedDisplay?.alt}</p>
-          {focusedArt && credit && <p className="mono muted mt-3">{credit}</p>}
+          {focusedArt?.art.photo.contribution && labels.community && (
+            <section className="mt-4">
+              <p className="mono muted">{labels.community.visitorStory}</p>
+              <p className="museum-card-caption mt-2">{focusedArt.art.photo.contribution.story}</p>
+              <p className="mono muted mt-3">
+                {focusedArt.art.photo.contribution.contributor
+                  ? labels.community.sharedBy.replace("{name}", focusedArt.art.photo.contribution.contributor)
+                  : labels.community.sharedAnonymously}
+              </p>
+              <p className="mono muted mt-2">
+                {labels.community.storyLanguage.replace(
+                  "{language}",
+                  focusedArt.art.photo.contribution.lang === "ne" ? labels.community.nepali : labels.community.english,
+                )}
+              </p>
+            </section>
+          )}
+          {focusedArt && credit && !focusedArt.art.photo.contribution && <p className="mono muted mt-3">{credit}</p>}
           {focusedArt && (siblings.length > 1 || (props.heritageBase && labels.readMore) || narratedArt) && (
             // Phones: arrow-only buttons (named for screen readers) share one row with "Read more".
             <div className="mt-5 flex flex-wrap items-center gap-2">
