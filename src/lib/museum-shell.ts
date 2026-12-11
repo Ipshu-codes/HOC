@@ -8,14 +8,14 @@ import { galleryPhotos, imageSet } from "@/lib/images";
 import type { HeritageSlug } from "@/types/heritage";
 import type { Locale } from "@/types/locale";
 
-/** In the museum, Nanak Math's wing opens to the left of the junction, Mhepi Ajima's to the right. */
+/** In the museum, left junction leads to Nanak Math, Mhepi Ajima, Siddhi Ganesh; right junction to 22 Dhara, Pyatho Ajima, Koncha Dyo. */
 const WING_SIDE: Record<HeritageSlug, -1 | 1> = {
   "nanak-math": -1,
-  "mhepi-ajima": 1,
+  "mhepi-ajima": -1,
+  "siddhi-ganesh": -1,
   "22-dhara": 1,
   "pyatho-ajima": 1,
-  "siddhi-ganesh": -1,
-  "koncha-dyo": -1,
+  "koncha-dyo": 1,
 };
 
 /** Spoken stories in public/audio/, one recording per language (from the raw data's narration files).

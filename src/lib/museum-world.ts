@@ -40,12 +40,14 @@ export interface MuseumSegment {
   site: string | null;
   /** Wall extents in path `s`; a missing side means the wall runs the whole hall. */
   wallSpans?: { left: [number, number]; right: [number, number] };
-  /** A header beam across the hall's start (the wing mouths): wall above this height, open below. */
-  entryHeader?: number;
   /** The small cream panel on the far end wall (the entrance has signboards there instead). */
   endPanel: boolean;
+  /** Draw the solid end cap wall. Defaults to true. */
+  endCap?: boolean;
   /** Red carpet from s0 to s1 along the centreline. */
   carpet: [number, number];
+  /** Optional tint for the carpet texture. */
+  carpetColor?: string;
 }
 
 export interface MuseumDisplay {
@@ -155,9 +157,6 @@ export interface ExhibitInput {
 }
 
 const MOUNT_CLEARANCE = 0.012;
-
-/** Clear height under a wing mouth's header beam (the beam carries the site signboard above it). */
-const ENTRY_HEADER_OPEN = 2.3;
 
 /* ---- Coordinate helpers ---- */
 
@@ -325,37 +324,19 @@ export function buildExhibitWorld(
   const logoSize = compact ? 1.9 : 2.3;
   const border = MUSEUM.matBorder + MUSEUM.frameBorder;
   const widest = Math.max(mapWidth, exhibit.logo ? logoSize : 0) + 2 * border;
-  // The side walls stop where the junction begins. With several wings per side the junction is
-  // deeper: each side's mouths tile the junction edge exactly, one wing-width apart, so the walls
-  // between neighbouring mouths are shared (no gaps, no overlaps). Room after the displays for the
-  // emblem's "Read About" plaque before the side walls open into the junction.
+  // The side walls stop where the junction begins. Room after the displays for the emblem's
+  // "Read About" plaque before the side walls open into the junction.
   const junctionStart = displayS + widest / 2 + (compact ? 1.9 : 2.3);
   const wings = exhibit.wings.filter((wing) => photos.some((photo) => photo.site === wing.slug));
-  const wingWidth = compact ? 5.6 : 7.4;
-  const mouths = Math.max(
-    wings.filter((wing) => wing.side === -1).length,
-    wings.filter((wing) => wing.side === 1).length,
-    1,
-  );
-  const junctionDepth = wings.length > 0 ? mouths * (wingWidth - MUSEUM.wallThickness) : 2 * half;
+  const leftWings = wings.filter((wing) => wing.side === -1);
+  const rightWings = wings.filter((wing) => wing.side === 1);
+  const junctionDepth = 2 * half;
   const end = junctionStart + junctionDepth;
-  const junctionMidS = junctionStart + junctionDepth / 2;
-  const hasLeft = wings.some((wing) => wing.side === -1);
-  const hasRight = wings.some((wing) => wing.side === 1);
+  const junctionS = end - half;
+  const hasLeft = leftWings.length > 0;
+  const hasRight = rightWings.length > 0;
   const start = -MUSEUM.entryOverhang;
   const carpetHalf = (compact ? 1.9 : 2.4) / 2;
-
-  // Mouth positions along the junction edge, per side. A side with fewer wings gets proportionally
-  // wider mouths so its mouths still tile the whole edge.
-  const placement = new Map<(typeof wings)[number], { width: number; s: number }>();
-  ([-1, 1] as const).forEach((side) => {
-    const sideWings = wings.filter((wing) => wing.side === side);
-    if (sideWings.length === 0) return;
-    const pitch = junctionDepth / sideWings.length;
-    sideWings.forEach((wing, index) => {
-      placement.set(wing, { width: pitch + MUSEUM.wallThickness, s: junctionStart + (index + 0.5) * pitch });
-    });
-  });
 
   const entrance = buildMuseumLayout(rooms, [], lang, compact, { start, end, curvature: 0, maxLights: 3 });
   const segments: MuseumSegment[] = [
@@ -368,7 +349,7 @@ export function buildExhibitWorld(
       site: null,
       wallSpans: { left: [start, hasLeft ? junctionStart : end], right: [start, hasRight ? junctionStart : end] },
       endPanel: false,
-      carpet: [start + 0.4, end - 1.2],
+      carpet: [start + 0.4, wings.length > 0 ? junctionS + carpetHalf : end - 1.2],
     },
   ];
 
@@ -376,70 +357,117 @@ export function buildExhibitWorld(
   const links: MuseumLink[] = [];
   const plaqueWidth = compact ? 1.8 : 2.2;
   const plaqueHeight = compact ? 0.44 : 0.52;
-  // Room for a long, two-part name (Nanak Math's); both signs share the size so the set stays even.
+  // Room for a long, two-part name (Nanak Math's); both signs share the size so the pair stays even.
   const signWidth = compact ? 3.2 : 4.4;
-  const signHeight = compact ? 1.5 : 1.85;
-  // Each signboard and its "Read About →" plaque hang on the header beam over the wing's mouth,
-  // centred between the beam's underside and the ceiling.
-  const signCentreY = compact ? 3.85 : 3.9;
-  const plaqueCentreY = signCentreY - signHeight / 2 - 0.12 - plaqueHeight / 2;
-  wings.forEach((wing) => {
-    const first = photos.findIndex((photo) => photo.site === wing.slug);
-    const sitePhotos = photos.filter((photo) => photo.site === wing.slug);
-    const place = placement.get(wing);
-    if (!place) return;
-    // Each wing starts at its mouth in the junction's side wall, facing away from the entrance, and
-    // its gentle curve bends away from the junction on both sides. Its floor reaches back across the
-    // junction (walkStart) so visitors can walk in from anywhere in it.
-    const layout = buildMuseumLayout(rooms, sitePhotos, lang, compact, {
-      indexOffset: first,
-      width: place.width,
-      start: 0,
-      startInset: 3.6,
-      curveSign: wing.side,
-      straightStart: true,
-      walkStart: -2 * half,
-      maxLights: 3,
-    });
-    const target = segments.length;
-    segments.push({
-      key: `wing-${wing.slug}`,
-      layout,
-      x: wing.side * half,
-      z: -place.s,
-      yaw: (-wing.side * Math.PI) / 2,
-      site: wing.slug,
-      entryHeader: ENTRY_HEADER_OPEN,
-      endPanel: true,
-      carpet: [-half + carpetHalf, layout.path.end - 1.2],
-    });
-    // On the header beam over the mouth, facing back into the junction (+z of the wing's start).
+  const signHeight = compact ? 1.55 : 1.9;
+
+  // Entrance far wall signboards: keep as-is (2 plates, 3 names each).
+  const makeSide = (side: -1 | 1, sideWings: ExhibitInput["wings"]) => {
+    if (sideWings.length === 0) return;
+    const dirLabel = side === -1 ? "left-junction" : "right-junction";
+    const target = segments.length; // connector segment index
     signs.push({
-      key: wing.slug,
-      label: wing.label,
-      dir: wing.side,
-      seg: target,
-      position: pathPoint(layout, -0.08, 0, signCentreY),
-      rotationY: 0,
+      key: dirLabel,
+      label: sideWings.map((w) => w.label).join("\n"),
+      dir: side,
+      seg: 0,
+      position: pathPoint(entrance, end, side * (half / 2), compact ? 2.7 : 2.95),
+      rotationY: pathYaw(entrance, end),
       width: signWidth,
       height: signHeight,
       target,
     });
-    // Its "Read About →" plaque hangs on the same beam just under the signboard.
-    if (exhibit.readAbout && wing.href) {
-      links.push({
-        key: `read-${wing.slug}`,
-        text: exhibit.readAbout.text,
-        label: wing.readLabel ?? wing.label,
-        href: wing.href,
-        seg: target,
-        position: pathPoint(layout, -0.08, 0, plaqueCentreY),
-        rotationY: 0,
-        width: plaqueWidth,
-        height: plaqueHeight,
+
+    // 1) Single empty connecting corridor (no photos), short straight walk.
+    const connectorLength = compact ? 4.8 : 6.2;
+    const connectorLayout = buildMuseumLayout(rooms, [], lang, compact, {
+      start: 0,
+      end: connectorLength,
+      curvature: 0,
+      walkStart: -2 * half,
+      maxLights: 2,
+    });
+    segments.push({
+      key: side === -1 ? "left-corridor" : "right-corridor",
+      layout: connectorLayout,
+      x: side * half,
+      z: -junctionS,
+      yaw: (-side * Math.PI) / 2,
+      site: null,
+      // Solid corridor walls on both sides; only the front end opens into the junction.
+      wallSpans: {
+        left: [0, connectorLength],
+        right: [0, connectorLength],
+      },
+      endPanel: false,
+      endCap: false,
+      carpet: [-half + carpetHalf, connectorLength],
+    });
+
+    // 2) Three-way fork only AFTER the corridor: left / straight / right from one common junction.
+    const baseYaw = (-side * Math.PI) / 2;
+    const forkAngle = compact ? 0.5 : 0.58;
+    // Common junction point (end of connector).
+    const jx = side * (half + connectorLength);
+    const jz = -junctionS;
+    const branchDefs = [
+      { yaw: baseYaw + forkAngle, dx: 0, dz: 0, carpetStart: 1.0, wallSpans: { left: [0, 999] as [number, number], right: [1.6, 999] as [number, number] } }, // visitor left (outer wall solid)
+      { yaw: baseYaw, dx: 0, dz: 0, carpetStart: 0.2, wallSpans: { left: [1.2, 999] as [number, number], right: [1.2, 999] as [number, number] } }, // straight
+      { yaw: baseYaw - forkAngle, dx: 0, dz: 0, carpetStart: 1.0, wallSpans: { left: [1.6, 999] as [number, number], right: [0, 999] as [number, number] } }, // visitor right (outer wall solid)
+    ];
+    const carpetColors = ["#ffffff", "#f3e6d8", "#efe7dc"];
+
+    sideWings.forEach((wing, index) => {
+      const first = photos.findIndex((photo) => photo.site === wing.slug);
+      const sitePhotos = photos.filter((photo) => photo.site === wing.slug);
+      const def = branchDefs[index] ?? branchDefs[1];
+      const layout = buildMuseumLayout(rooms, sitePhotos, lang, compact, {
+        indexOffset: first,
+        start: 0,
+        startInset: 3.6,
+        curveSign: side,
+        straightStart: true,
+        walkStart: -2 * half,
+        maxLights: 3,
+        minFrames: 20,
       });
-    }
-  });
+
+      const wingSegIndex = segments.length;
+      segments.push({
+        key: `wing-${wing.slug}`,
+        layout,
+        x: jx + def.dx,
+        z: jz + def.dz,
+        yaw: def.yaw,
+        site: wing.slug,
+        // Keep junction open at the centre, but keep outer sides solid (no side passages).
+        wallSpans: {
+          left: [def.wallSpans.left[0], layout.path.end],
+          right: [def.wallSpans.right[0], layout.path.end],
+        },
+        endPanel: true,
+        endCap: true,
+        carpet: [def.carpetStart, layout.path.end - 1.2],
+        carpetColor: carpetColors[index % carpetColors.length],
+      });
+
+      // Small nameplate above each path entrance (no arrow), not blocking the way.
+      signs.push({
+        key: `wing-sign-${wing.slug}`,
+        label: wing.label,
+        dir: side,
+        seg: wingSegIndex,
+        position: pathPoint(layout, 1.0, 0, compact ? 3.35 : 3.55),
+        rotationY: 0,
+        width: compact ? 1.8 : 2.2,
+        height: compact ? 0.5 : 0.58,
+        target: wingSegIndex,
+      });
+    });
+  };
+
+  makeSide(-1, leftWings);
+  makeSide(1, rightWings);
 
   const displays: MuseumDisplay[] = [];
   const place = (key: "map" | "logo", side: -1 | 1, w: number, h: number, src: string, hiSrc: string, alt: string) => {
@@ -489,7 +517,7 @@ export function buildExhibitWorld(
     links,
     listen: listenPlaque(segments, exhibit.narration, compact),
     artworks: placeArtworks(segments),
-    junction: wings.length > 0 ? { x: 0, z: -junctionMidS } : null,
+    junction: wings.length > 0 ? { x: 0, z: -junctionS } : null,
     junctionFrom: wings.length > 0 ? junctionStart - 2 : null,
   };
 }

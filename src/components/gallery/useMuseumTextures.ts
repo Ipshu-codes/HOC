@@ -316,10 +316,10 @@ function releaseImageTexture(src: string, entry: ImageTextureEntry): void {
   entry.texture?.dispose();
 }
 
-export function useMuseumImageTexture(src: string, active: boolean): THREE.Texture | null {
+export function useMuseumImageTexture(src: string | null, active: boolean): THREE.Texture | null {
   const [loaded, setLoaded] = useState<{ src: string; texture: THREE.Texture } | null>(null);
   useEffect(() => {
-    if (!active) return;
+    if (!active || !src) return;
     const entry = entryFor(src);
     entry.refs += 1;
     let cancelled = false;
@@ -338,7 +338,7 @@ export function useMuseumImageTexture(src: string, active: boolean): THREE.Textu
     };
   }, [src, active]);
   // Once decoded, a texture stays on its frame. Only a different photo (`src`) or unmount clears it.
-  return loaded?.src === src ? loaded.texture : null;
+  return src && loaded?.src === src ? loaded.texture : null;
 }
 
 /* ---- Directional signboards: an engraved brass plate (after the Patan Museum plaque style) ---- */
@@ -416,38 +416,13 @@ export function drawMuseumSign(
     ctx.fill();
   }
 
-  // Arrow on the side it points to.
-  const arrowW = height * 0.44;
-  const arrowH = height * 0.28;
+  // No directional arrows on nameplates.
   const cy = height / 2;
-  const ax = dir === 1 ? width - inset * 2.2 - arrowW : inset * 2.2;
-  engrave(() => {
-    ctx.beginPath();
-    if (dir === 1) {
-      ctx.moveTo(ax, cy - arrowH * 0.16);
-      ctx.lineTo(ax + arrowW * 0.58, cy - arrowH * 0.16);
-      ctx.lineTo(ax + arrowW * 0.58, cy - arrowH / 2);
-      ctx.lineTo(ax + arrowW, cy);
-      ctx.lineTo(ax + arrowW * 0.58, cy + arrowH / 2);
-      ctx.lineTo(ax + arrowW * 0.58, cy + arrowH * 0.16);
-      ctx.lineTo(ax, cy + arrowH * 0.16);
-    } else {
-      ctx.moveTo(ax + arrowW, cy - arrowH * 0.16);
-      ctx.lineTo(ax + arrowW * 0.42, cy - arrowH * 0.16);
-      ctx.lineTo(ax + arrowW * 0.42, cy - arrowH / 2);
-      ctx.lineTo(ax, cy);
-      ctx.lineTo(ax + arrowW * 0.42, cy + arrowH / 2);
-      ctx.lineTo(ax + arrowW * 0.42, cy + arrowH * 0.16);
-      ctx.lineTo(ax + arrowW, cy + arrowH * 0.16);
-    }
-    ctx.closePath();
-    ctx.fill();
-  });
 
-  // The label, as large as the plate allows beside the arrow. A line break in the label starts a
+  // The label, as large as the plate allows. A line break in the label starts a
   // second, slightly smaller part (e.g. a site's popular name); long parts wrap between words.
-  const textLeft = dir === 1 ? inset * 1.5 : ax + arrowW + inset * 0.7;
-  const textRight = dir === 1 ? ax - inset * 0.7 : width - inset * 1.5;
+  const textLeft = inset * 1.6;
+  const textRight = width - inset * 1.6;
   const maxWidth = textRight - textLeft;
   const availableHeight = height - inset * 3;
   const parts = label.split("\n");

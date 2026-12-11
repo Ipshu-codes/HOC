@@ -139,7 +139,7 @@ export interface MuseumArtwork {
   key: string;
   /** Index into the flat, filtered `shown` array — later used by PhotoView. */
   index: number;
-  photo: GalleryPhoto;
+  photo: GalleryPhoto | null;
   /** Arc-length slot on the centreline. */
   s: number;
   /** -1 for the left wall, +1 for the right wall. */
@@ -200,6 +200,8 @@ export interface MuseumLayoutOptions {
   straightStart?: boolean;
   walkStart?: number;
   maxLights?: number;
+  /** Pad with black placeholder frames up to this count (for site wings). */
+  minFrames?: number;
 }
 
 export interface MuseumRoomInput {
@@ -210,7 +212,7 @@ export interface MuseumRoomInput {
 }
 
 interface PhotoEntry {
-  photo: GalleryPhoto;
+  photo: GalleryPhoto | null;
   index: number;
 }
 
@@ -284,8 +286,8 @@ export function pathCoordinates(layout: MuseumLayout, x: number, z: number): Wal
   return { s: theta / k, lateral: r - 1 / k };
 }
 
-function artSize(photo: GalleryPhoto): { width: number; height: number } {
-  const aspect = photo.thumb.width / Math.max(1, photo.thumb.height);
+function artSize(photo: GalleryPhoto | null): { width: number; height: number } {
+  const aspect = photo ? photo.thumb.width / Math.max(1, photo.thumb.height) : 4 / 3;
   let width = MUSEUM.artHeight * aspect;
   let height = MUSEUM.artHeight;
   if (width > MUSEUM.maxArtWidth) {
@@ -307,7 +309,8 @@ function artwork(
   const border = MUSEUM.matBorder + MUSEUM.frameBorder;
   const frameHeight = height + 2 * border;
   const frameWidth = width + 2 * border;
-  const description = descriptionPanel(entry.photo.alt, frameWidth, frameHeight, lang);
+  const caption = entry.photo?.alt ?? "";
+  const description = descriptionPanel(caption, frameWidth, frameHeight, lang);
   const lateral = entry.side * (layout.innerHalfWidth + MUSEUM.frameDepth / 2 - MOUNT_CLEARANCE);
   return {
     key: `art-${entry.index}`,
@@ -320,7 +323,7 @@ function artwork(
     rotationY: pathYaw(layout, entry.s) - entry.side * Math.PI / 2,
     width,
     height,
-    caption: entry.photo.alt,
+    caption,
     lang,
     description,
   };
@@ -374,6 +377,31 @@ export function buildMuseumLayout(
     cursorS += artSpacing;
   });
 
+  // Pad with black placeholder frames (no photo) to reach the requested minimum.
+  const minFrames = options.minFrames ?? 0;
+  const siteSlug = previousSite ?? rooms[0]?.slug ?? "site";
+  while (slots.length < minFrames) {
+    const index = slots.length;
+    if (previousSite !== null && index > 0 && slots.length === photos.length && photos.length === 0) {
+      // no-op, handled below
+    }
+    const side: -1 | 1 = index % 2 === 0 ? -1 : 1;
+    const slot: PhotoSlot = { photo: null, index: -(index + indexOffset + 1), s: cursorS, side };
+    if (previousSite === null) {
+      const room = roomBySlug.get(siteSlug);
+      const number = room?.number ?? twoDigits(1, lang);
+      slot.marker = {
+        room: room ?? { slug: siteSlug, name: siteSlug, number, visible: true },
+        number,
+        name: room?.name ?? siteSlug,
+        side: side === -1 ? 1 : -1,
+      };
+      previousSite = siteSlug;
+    }
+    slots.push(slot);
+    cursorS += artSpacing;
+  }
+
   const start = options.start ?? -MUSEUM.entryOverhang;
   const lastS = slots.length > 0 ? slots[slots.length - 1].s : startInset;
   const end = options.end ?? Math.max(lastS + endInset, start + minLength);
@@ -407,7 +435,7 @@ export function buildMuseumLayout(
     const lateral = marker.side * (innerHalfWidth + MUSEUM.plaqueDepth / 2 - MOUNT_CLEARANCE);
     return [
       {
-        key: `site-${slot.photo.site}-${slot.index}`,
+        key: `site-${slot.photo?.site ?? marker.room.slug}-${slot.index}`,
         s: slot.s,
         side: marker.side,
         lateral,
@@ -427,7 +455,7 @@ export function buildMuseumLayout(
     const lateral = index % 2 === 0 ? 0.8 : -0.8;
     return pathPoint(layout, s, lateral, MUSEUM.corridorHeight - 0.5);
   });
-  layout.urls = layout.artworks.map((item) => item.photo.thumb.src);
+  layout.urls = layout.artworks.flatMap((item) => (item.photo ? [item.photo.thumb.src] : []));
   return layout;
 }
 

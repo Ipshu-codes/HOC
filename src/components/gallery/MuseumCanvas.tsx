@@ -1065,7 +1065,7 @@ export default function MuseumCanvas(props: MuseumCanvasProps) {
 
   // Switching language keeps the picture that is open (photos by file: the same in both languages).
   useLanguageCarry((carry) => {
-    carry.museum = { ...carry.museum, photo: focusedArt?.art.photo.thumb.src ?? null, display: focusedDisplay?.key ?? null };
+    carry.museum = { ...carry.museum, photo: focusedArt?.art.photo?.thumb.src ?? null, display: focusedDisplay?.key ?? null };
   });
   const pathname = usePathname();
   const [arrival] = useState(() => carriedTo(pathname)?.museum);
@@ -1075,7 +1075,7 @@ export default function MuseumCanvas(props: MuseumCanvasProps) {
     // On the next frame, once the canvas is in place: the camera (already back where it stood)
     // then makes its usual short approach to the picture.
     const frame = requestAnimationFrame(() => {
-      const placed = arrival.photo ? world.artworks.find((item) => item.art.photo.thumb.src === arrival.photo) : undefined;
+      const placed = arrival.photo ? world.artworks.find((item) => item.art.photo?.thumb.src === arrival.photo) : undefined;
       if (placed) openFocus({ kind: "art", index: placed.art.index });
       else if (arrival.display && world.displays.some((display) => display.key === arrival.display)) openFocus({ kind: "display", key: arrival.display });
     });
@@ -1084,7 +1084,7 @@ export default function MuseumCanvas(props: MuseumCanvasProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [arrival]);
   // The story belongs to its wing: walking out of it, or opening a page over the museum, stops it.
-  const narratedArt = Boolean(narration && focusedArt?.art.photo.site === narration.site);
+  const narratedArt = Boolean(narration && focusedArt?.art.photo?.site === narration.site);
   const inStory = Boolean(narration && explore && (wing?.key === narration.site || narratedArt));
   const stopStory = story.stop;
   useEffect(() => {
@@ -1237,7 +1237,7 @@ export default function MuseumCanvas(props: MuseumCanvasProps) {
             <span aria-hidden="true">←&nbsp;</span>
             {labels.close}
           </button>
-          {focusedArt && <p className="mono muted mt-4">{siteName.get(focusedArt.art.photo.site)}</p>}
+          {focusedArt?.art.photo && <p className="mono muted mt-4">{siteName.get(focusedArt.art.photo.site)}</p>}
           <p className="museum-card-caption mt-2">{focusedArt ? focusedArt.art.caption : focusedDisplay?.alt}</p>
           {focusedArt && credit && <p className="mono muted mt-3">{credit}</p>}
           {focusedArt && (siblings.length > 1 || (props.heritageBase && labels.readMore) || narratedArt) && (
@@ -1275,7 +1275,7 @@ export default function MuseumCanvas(props: MuseumCanvasProps) {
               )}
               {((props.heritageBase && labels.readMore) || (cardSide && narratedArt)) && (
                 <div className={`flex flex-wrap items-center gap-3${cardSide ? " mt-3 w-full" : ""}`}>
-                  {props.heritageBase && labels.readMore && (
+                  {props.heritageBase && labels.readMore && focusedArt.art.photo && (
                     <a href={`${props.heritageBase}${focusedArt.art.photo.site}/`} className="museum-card-about">
                       {labels.readMore} <span aria-hidden="true">→</span>
                     </a>

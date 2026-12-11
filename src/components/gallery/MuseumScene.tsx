@@ -177,21 +177,6 @@ function buildEndCap(layout: MuseumLayout): THREE.BufferGeometry {
   return makeGeometry(data);
 }
 
-/** The header beam over a wing's mouth: wall from `openTop` to the ceiling at the hall's start,
- *  facing back towards whoever is approaching (the junction). Double-sided: it is a wall from both. */
-function buildEntryHeader(layout: MuseumLayout, openTop: number): THREE.BufferGeometry {
-  const data = emptyGeometryData();
-  const frame = pathFrame(layout, layout.path.start);
-  const normal: Vec3 = [-frame.tangentX, 0, -frame.tangentZ];
-  const half = layout.innerHalfWidth;
-  const bottomLeft = pathPoint(layout, layout.path.start, -half, openTop);
-  const bottomRight = pathPoint(layout, layout.path.start, half, openTop);
-  const topRight = pathPoint(layout, layout.path.start, half, MUSEUM.corridorHeight);
-  const topLeft = pathPoint(layout, layout.path.start, -half, MUSEUM.corridorHeight);
-  addQuad(data, [bottomLeft, bottomRight, topRight, topLeft], [normal, normal, normal, normal]);
-  return makeGeometry(data);
-}
-
 /**
  * One continuous shell. Every surface is generated from the same sampled path, so shared edges have
  * identical vertex positions: no box seams, disconnected sections or intersecting floor/ceiling.
@@ -319,7 +304,7 @@ function WingScreen({
 }
 
 function CurvedShell({ segment }: { segment: MuseumSegment }) {
-  const { layout, wallSpans, endPanel, entryHeader } = segment;
+  const { layout, wallSpans, endPanel, endCap = true } = segment;
   const geometry = useMemo(() => {
     const { start, end } = layout.path;
     const half = layout.innerHalfWidth;
@@ -330,10 +315,9 @@ function CurvedShell({ segment }: { segment: MuseumSegment }) {
       ceiling: buildRibbon(layout, MUSEUM.corridorHeight, -1, half, start, end),
       left: buildWall(layout, -1, left[0], left[1]),
       right: buildWall(layout, 1, right[0], right[1]),
-      end: buildEndCap(layout),
-      header: entryHeader != null ? buildEntryHeader(layout, entryHeader) : null,
+      end: endCap ? buildEndCap(layout) : null,
     };
-  }, [layout, wallSpans, entryHeader]);
+  }, [layout, wallSpans, endCap]);
 
   useEffect(
     () => () => {
@@ -358,12 +342,9 @@ function CurvedShell({ segment }: { segment: MuseumSegment }) {
       <mesh geometry={geometry.right}>
         <meshStandardMaterial color={SANDSTONE} roughness={0.96} metalness={0} side={THREE.FrontSide} />
       </mesh>
-      <mesh geometry={geometry.end}>
-        <meshStandardMaterial color={IVORY} roughness={0.98} metalness={0} side={THREE.FrontSide} />
-      </mesh>
-      {geometry.header && (
-        <mesh geometry={geometry.header}>
-          <meshStandardMaterial color={STONE} roughness={0.96} metalness={0} side={THREE.DoubleSide} />
+      {geometry.end && (
+        <mesh geometry={geometry.end}>
+          <meshStandardMaterial color={IVORY} roughness={0.98} metalness={0} side={THREE.FrontSide} />
         </mesh>
       )}
       {endPanel && (
@@ -395,7 +376,7 @@ function Carpet({ segment, compact }: { segment: MuseumSegment; compact: boolean
   if (!texture) return null;
   return (
     <mesh geometry={geometry}>
-      <meshStandardMaterial map={texture} roughness={1} metalness={0} />
+      <meshStandardMaterial map={texture} color={segment.carpetColor ?? "#ffffff"} roughness={1} metalness={0} />
     </mesh>
   );
 }
@@ -580,10 +561,24 @@ function FramedArtwork({
   onHover: (key: string | null) => void;
   onSelect: (key: string) => void;
 }) {
-  const thumb = useMuseumImageTexture(art.photo.thumb.src, active);
+  const thumb = useMuseumImageTexture(art.photo?.thumb.src ?? null, active && Boolean(art.photo));
   // The large prints are shown sharper as the visitor comes near; the largest file only for a close look.
-  const nearby = useMuseumImageTexture(largerFile(art.photo, 960), near || closeUp);
-  const sharp = useMuseumImageTexture(largerFile(art.photo, compact ? 960 : 1280), closeUp);
+  const nearby = useMuseumImageTexture(art.photo ? largerFile(art.photo, 960) : null, (near || closeUp) && Boolean(art.photo));
+  const sharp = useMuseumImageTexture(art.photo ? largerFile(art.photo, compact ? 960 : 1280) : null, closeUp && Boolean(art.photo));
+
+  // Placeholder frame: completely black, same dimensions/placement, not interactive.
+  if (!art.photo) {
+    return (
+      <group position={art.position} rotation={[0, art.rotationY, 0]}>
+        <FramedPicture width={art.width} height={art.height} texture={null} hovered={false} focused={false} reducedMotion={reducedMotion} />
+        <mesh position={[0, 0, MUSEUM.frameDepth / 2 + 0.002]}>
+          <planeGeometry args={[art.width, art.height]} />
+          <meshBasicMaterial color="#000000" toneMapped={false} />
+        </mesh>
+      </group>
+    );
+  }
+
   // Nothing hangs until its photograph has arrived: frames appear with their pictures, never empty.
   if (!thumb) return null;
   return (
