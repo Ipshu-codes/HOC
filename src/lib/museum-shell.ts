@@ -9,7 +9,14 @@ import type { HeritageSlug } from "@/types/heritage";
 import type { Locale } from "@/types/locale";
 
 /** In the museum, Nanak Math's wing opens to the left of the junction, Mhepi Ajima's to the right. */
-const WING_SIDE: Record<HeritageSlug, -1 | 1> = { "nanak-math": -1, "mhepi-ajima": 1 };
+const WING_SIDE: Record<HeritageSlug, -1 | 1> = {
+  "nanak-math": -1,
+  "mhepi-ajima": 1,
+  "22-dhara": 1,
+  "pyatho-ajima": 1,
+  "siddhi-ganesh": -1,
+  "koncha-dyo": -1,
+};
 
 /** Spoken stories in public/audio/, one recording per language (from the raw data's narration files).
  *  The museum plays the one in the page's language; a site without one has no Listen plaque. */

@@ -48,7 +48,11 @@
     "aboutWard16": "About Ward 16 →",
     "museumSigns": {
       "mhepi-ajima": "Mhepi Ajima",
-      "nanak-math": "Living Bhu-Samadhi Site of Mahayogi Shri Brahmaharidas Maharaj\nPrachin Udashin Nanak matha"
+      "nanak-math": "Living Bhu-Samadhi Site of Mahayogi Shri Brahmaharidas Maharaj\nPrachin Udashin Nanak matha",
+      "22-dhara": "22 Dhara",
+      "pyatho-ajima": "Pyatho Ajima",
+      "siddhi-ganesh": "Siddhi Ganesh",
+      "koncha-dyo": "Koncha Dyo"
     },
     "museumReadAbout": "Read About →",
     "museumReadAboutLabel": "Read about {name}",
@@ -125,7 +129,11 @@
     "all": "All",
     "siteSubtitles": {
       "mhepi-ajima": "",
-      "nanak-math": "Prachin Udaseen Nanak Math"
+      "nanak-math": "Prachin Udaseen Nanak Math",
+      "22-dhara": "",
+      "pyatho-ajima": "",
+      "siddhi-ganesh": "",
+      "koncha-dyo": ""
     },
     "count": {
       "one": "{n} photo",

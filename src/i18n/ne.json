@@ -48,7 +48,11 @@
     "aboutWard16": "वडा नं. १६ को बारेमा →",
     "museumSigns": {
       "mhepi-ajima": "म्हेपी अजिमा",
-      "nanak-math": "महायोगी श्री ब्रह्महरिदास महाराजको जीवित भू-समाधि स्थल\nप्राचीन उदासिन नानक मठ"
+      "nanak-math": "महायोगी श्री ब्रह्महरिदास महाराजको जीवित भू-समाधि स्थल\nप्राचीन उदासिन नानक मठ",
+      "22-dhara": "बाइस धारा",
+      "pyatho-ajima": "प्याठो अजिमा",
+      "siddhi-ganesh": "सिद्धि गणेश",
+      "koncha-dyo": "कोँचा द्यो"
     },
     "museumReadAbout": "बारेमा पढ्नुहोस् →",
     "museumReadAboutLabel": "{name}को बारेमा पढ्नुहोस्",
@@ -125,7 +129,11 @@
     "all": "सबै",
     "siteSubtitles": {
       "mhepi-ajima": "",
-      "nanak-math": "Prachin Udaseen Nanak Math"
+      "nanak-math": "Prachin Udaseen Nanak Math",
+      "22-dhara": "",
+      "pyatho-ajima": "",
+      "siddhi-ganesh": "",
+      "koncha-dyo": ""
     },
     "count": {
       "one": "{n} तस्बिर",

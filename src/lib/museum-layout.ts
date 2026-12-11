@@ -192,6 +192,8 @@ export interface MuseumLayoutOptions {
   start?: number;
   end?: number;
   startInset?: number;
+  /** Wall-centre width override; omitted = the hall's own width (compact or full). */
+  width?: number;
   /** Signed curvature; omitted = the gentle automatic curve. */
   curvature?: number;
   curveSign?: 1 | -1;
@@ -344,7 +346,7 @@ export function buildMuseumLayout(
   const { artSpacing, siteGap, endInset, minLength } = MUSEUM;
   const startInset = options.startInset ?? MUSEUM.startInset;
   const indexOffset = options.indexOffset ?? 0;
-  const width = compact ? COMPACT_CORRIDOR_WIDTH : MUSEUM.corridorWidth;
+  const width = options.width ?? (compact ? COMPACT_CORRIDOR_WIDTH : MUSEUM.corridorWidth);
   const innerHalfWidth = width / 2 - MUSEUM.wallThickness / 2;
   const roomBySlug = new Map(rooms.map((room) => [room.slug, room]));
 

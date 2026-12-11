@@ -177,15 +177,34 @@ function buildEndCap(layout: MuseumLayout): THREE.BufferGeometry {
   return makeGeometry(data);
 }
 
+/** The header beam over a wing's mouth: wall from `openTop` to the ceiling at the hall's start,
+ *  facing back towards whoever is approaching (the junction). Double-sided: it is a wall from both. */
+function buildEntryHeader(layout: MuseumLayout, openTop: number): THREE.BufferGeometry {
+  const data = emptyGeometryData();
+  const frame = pathFrame(layout, layout.path.start);
+  const normal: Vec3 = [-frame.tangentX, 0, -frame.tangentZ];
+  const half = layout.innerHalfWidth;
+  const bottomLeft = pathPoint(layout, layout.path.start, -half, openTop);
+  const bottomRight = pathPoint(layout, layout.path.start, half, openTop);
+  const topRight = pathPoint(layout, layout.path.start, half, MUSEUM.corridorHeight);
+  const topLeft = pathPoint(layout, layout.path.start, -half, MUSEUM.corridorHeight);
+  addQuad(data, [bottomLeft, bottomRight, topRight, topLeft], [normal, normal, normal, normal]);
+  return makeGeometry(data);
+}
+
 /**
  * One continuous shell. Every surface is generated from the same sampled path, so shared edges have
  * identical vertex positions: no box seams, disconnected sections or intersecting floor/ceiling.
  * Wall spans leave the entrance open where a wing joins it.
  */
-/** One ambient video per heritage wing, on the end wall's panel: public/videos/<slug>-video.webm. */
+/** One ambient video per heritage wing, on the end wall's panel: public/videos/<slug>-video.*. */
 export const WING_VIDEOS: Record<string, string> = {
   "nanak-math": "/videos/nanak-math-video.webm",
   "mhepi-ajima": "/videos/mhepi-ajima-video.webm",
+  "22-dhara": "/videos/22-dhara-video.mp4",
+  "pyatho-ajima": "/videos/pyatho-ajima-video.mp4",
+  "siddhi-ganesh": "/videos/siddhi-ganesh-video.mp4",
+  "koncha-dyo": "/videos/koncha-dyo-video.mp4",
 };
 
 /**
@@ -300,7 +319,7 @@ function WingScreen({
 }
 
 function CurvedShell({ segment }: { segment: MuseumSegment }) {
-  const { layout, wallSpans, endPanel } = segment;
+  const { layout, wallSpans, endPanel, entryHeader } = segment;
   const geometry = useMemo(() => {
     const { start, end } = layout.path;
     const half = layout.innerHalfWidth;
@@ -312,12 +331,13 @@ function CurvedShell({ segment }: { segment: MuseumSegment }) {
       left: buildWall(layout, -1, left[0], left[1]),
       right: buildWall(layout, 1, right[0], right[1]),
       end: buildEndCap(layout),
+      header: entryHeader != null ? buildEntryHeader(layout, entryHeader) : null,
     };
-  }, [layout, wallSpans]);
+  }, [layout, wallSpans, entryHeader]);
 
   useEffect(
     () => () => {
-      Object.values(geometry).forEach((item) => item.dispose());
+      Object.values(geometry).forEach((item) => item?.dispose());
     },
     [geometry],
   );
@@ -341,6 +361,11 @@ function CurvedShell({ segment }: { segment: MuseumSegment }) {
       <mesh geometry={geometry.end}>
         <meshStandardMaterial color={IVORY} roughness={0.98} metalness={0} side={THREE.FrontSide} />
       </mesh>
+      {geometry.header && (
+        <mesh geometry={geometry.header}>
+          <meshStandardMaterial color={STONE} roughness={0.96} metalness={0} side={THREE.DoubleSide} />
+        </mesh>
+      )}
       {endPanel && (
         <group position={panelPosition} rotation={[0, pathYaw(layout, layout.path.end), 0]}>
           <mesh>

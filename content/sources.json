@@ -37,5 +37,45 @@
     "en": "“Sikhism in Nepal”, Wikipedia",
     "ne": "“Sikhism in Nepal”, विकिपिडिया",
     "url": "https://en.wikipedia.org/wiki/Sikhism_in_Nepal"
+  },
+  "community-oral": {
+    "en": "Local community accounts and oral traditions",
+    "ne": "स्थानीय समुदायका मौखिक विवरण र परम्परा"
+  },
+  "dhara-doa": {
+    "en": "Department of Archaeology, Government of Nepal — monument survey records",
+    "ne": "पुरातत्व विभाग, नेपाल सरकार — स्मारक सर्वेक्षण अभिलेख"
+  },
+  "dhara-unesco": {
+    "en": "UNESCO Kathmandu Valley cultural heritage inventory — water systems",
+    "ne": "युनेस्को काठमाडौँ उपत्यका सांस्कृतिक सम्पदा सूची — जलप्रणाली"
+  },
+  "dhara-regmi": {
+    "en": "D. R. Regmi, Medieval Nepal (historical chronicles)",
+    "ne": "डी. आर. रेज्मी, मिडिएभल नेपाल (ऐतिहासिक वंशावली)"
+  },
+  "dhara-wright": {
+    "en": "Daniel Wright, History of Nepal (translated from the vamshavalis)",
+    "ne": "डेनियल राइट, नेपालको इतिहास (वंशावलिबाट अनुवादित)"
+  },
+  "dhara-ward16": {
+    "en": "Ward 16 cultural heritage documentation (2024)",
+    "ne": "वडा नं. १६ सांस्कृतिक सम्पदा अभिलेखीकरण (२०२४)"
+  },
+  "pyatho-slusser": {
+    "en": "Mary Shepherd Slusser, Nepal Mandala: A Cultural Study of the Kathmandu Valley",
+    "ne": "मेरी शेफर्ड स्लसर, नेपाल मण्डल: काठमाडौँ उपत्यकाको सांस्कृतिक अध्ययन"
+  },
+  "pyatho-gellner": {
+    "en": "David N. Gellner, Monk, Householder, and Tantric Priest",
+    "ne": "डेभिड एन. गेल्नर, भिक्षु, गृहस्थ र तान्त्रिक पुजारी"
+  },
+  "pyatho-korn": {
+    "en": "Wolfgang Korn, The Traditional Architecture of the Kathmandu Valley",
+    "ne": "वोल्फग्याङ कोर्न, काठमाडौँ उपत्यकाको परम्परागत वास्तुकला"
+  },
+  "pyatho-guthi": {
+    "en": "Pyatho Ajima Guthi Sansthan records, Ward 16",
+    "ne": "प्याठो अजिमा गुठी संस्थानका अभिलेख, वाडा नं. १६"
   }
 }
