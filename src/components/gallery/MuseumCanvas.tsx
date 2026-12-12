@@ -808,6 +808,7 @@ export default function MuseumCanvas(props: MuseumCanvasProps) {
   // Exhibit: a wing's photographs load only once the visitor heads for it (nearing the junction,
   // choosing its sign, or walking in), so the landing page itself downloads just the map and logo.
   const [openWings, setOpenWings] = useState<ReadonlySet<number>>(() => new Set());
+  const [openGates, setOpenGates] = useState<ReadonlySet<string>>(() => new Set());
   const allowed = useCallback(
     (index: number) => {
       if (!exhibit) return true;
@@ -966,7 +967,10 @@ export default function MuseumCanvas(props: MuseumCanvasProps) {
       else if (key === "map" || key === "logo") openFocus({ kind: "display", key });
       else if (key.startsWith("sign-")) {
         const sign = world.signs.find((item) => `sign-${item.key}` === key);
-        if (sign) goTo(sign.target);
+        if (sign) {
+          if (sign.gate) setOpenGates((previous) => (previous.has(sign.gate!) ? previous : new Set([...previous, sign.gate!])));
+          goTo(sign.target);
+        }
       } else if (key.startsWith("video-")) {
         videoOpener.current = null;
         setHoverKey(null);
@@ -1167,6 +1171,7 @@ export default function MuseumCanvas(props: MuseumCanvasProps) {
             openWings={openWings}
             videoPaused={phase === "backdrop"}
             narrationPlaying={story.playing}
+            openGates={openGates}
             onHover={setHoverKey}
             onSelect={select}
           />
@@ -1181,8 +1186,9 @@ export default function MuseumCanvas(props: MuseumCanvasProps) {
               {display.alt}
             </button>
           ))}
-          {world.signs.map((sign) => (
-            <button key={sign.key} type="button" onClick={() => goTo(sign.target)}>
+
+          {world.signs.filter((sign) => !sign.key.endsWith("-junction")).map((sign) => (
+            <button key={sign.key} type="button" onClick={() => { if (sign.gate) setOpenGates((previous) => (previous.has(sign.gate!) ? previous : new Set([...previous, sign.gate!]))); goTo(sign.target); }}>
               {sign.label}
             </button>
           ))}

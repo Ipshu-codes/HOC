@@ -1735,7 +1735,7 @@ html[lang="ne"] .gallery-page .museum-hint {
 }
 
 /* Home page: every 3D action as a real button, invisible until it has keyboard focus. */
-.gallery-page .museum-a11y :is(button, a) {
+.museum-a11y :is(button, a) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1743,7 +1743,7 @@ html[lang="ne"] .gallery-page .museum-hint {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.gallery-page .museum-a11y :is(button, a):focus {
+.museum-a11y :is(button, a):focus {
   top: 4.25rem;
   left: var(--gutter);
   z-index: 7;

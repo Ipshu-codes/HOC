@@ -13,10 +13,9 @@ import {
   type MuseumArtwork,
   type MuseumDescriptionPanel,
   type MuseumLayout,
-  type MuseumMarker,
   type Vec3,
 } from "@/lib/museum-layout";
-import type { MuseumDisplay, MuseumLink, MuseumSegment, MuseumSign, MuseumWorld } from "@/lib/museum-world";
+import type { MuseumDisplay, MuseumGate, MuseumLink, MuseumSegment, MuseumSign, MuseumWorld } from "@/lib/museum-world";
 import {
   CARPET_TILE,
   useCarpetTexture,
@@ -24,7 +23,6 @@ import {
   useMuseumImageTexture,
   useMuseumLinkTexture,
   useMuseumSignTexture,
-  useMuseumTextTexture,
 } from "./useMuseumTextures";
 
 /** Gallery-scoped neutral palette (mirrors the CSS tokens in globals.css). No site-specific detail. */
@@ -57,6 +55,8 @@ interface SceneProps {
   videoPaused: boolean;
   /** The wing's spoken story is playing: its "Listen" plaque shows it. */
   narrationPlaying: boolean;
+  /** Gates opened by the visitor (left/right gallery entrances). */
+  openGates: ReadonlySet<string>;
 }
 
 interface GeometryData {
@@ -627,7 +627,7 @@ function DisplayFrame({
   );
 }
 
-/** A directional sign: an engraved brass plate on an aged wooden board, standing off the end wall. */
+/** A directional sign: wall plaque or floor post museum sign. */
 function Signboard({
   sign,
   hovered,
@@ -650,6 +650,51 @@ function Signboard({
   }, [texture, hovered, invalidate]);
   const board = 0.08;
   const plate = 0.025;
+
+  if (sign.variant === "post") {
+    // Brown wooden post attached to floor, reaching about halfway up the room.
+    const postHeight = 2.1;
+    const postW = 0.14;
+    const postD = 0.14;
+    const plaqueY = postHeight + sign.height / 2;
+    return (
+      <group position={sign.position} rotation={[0, sign.rotationY, 0]} {...pointerHandlers(`sign-${sign.key}`, interactive, gesture, onHover, onSelect)}>
+        {/* vertical post */}
+        <mesh position={[0, postHeight / 2, 0]}>
+          <boxGeometry args={[postW, postHeight, postD]} />
+          <meshStandardMaterial color="#6b4226" roughness={0.82} metalness={0.02} />
+        </mesh>
+        {/* base */}
+        <mesh position={[0, 0.04, 0]}>
+          <boxGeometry args={[0.34, 0.08, 0.34]} />
+          <meshStandardMaterial color="#5a371f" roughness={0.85} metalness={0.02} />
+        </mesh>
+        {/* nameplate board */}
+        <mesh position={[0, plaqueY, -(postD / 2 + board / 2)]}>
+          <boxGeometry args={[sign.width + 0.18, sign.height + 0.18, board]} />
+          <meshStandardMaterial color={WOOD} roughness={0.78} metalness={0} />
+        </mesh>
+        <mesh position={[0, plaqueY, -(postD / 2 + board + plate / 2)]}>
+          <boxGeometry args={[sign.width, sign.height, plate]} />
+          <meshStandardMaterial color="#8f6a24" roughness={0.45} metalness={0.3} />
+        </mesh>
+        {texture && (
+          <mesh position={[0, plaqueY, -(postD / 2 + board + plate + 0.001)]} rotation={[0, Math.PI, 0]}>
+            <planeGeometry args={[sign.width, sign.height]} />
+            <meshStandardMaterial
+              map={texture}
+              emissive="#d8bc72"
+              emissiveMap={texture}
+              emissiveIntensity={hovered ? 0.45 : 0.18}
+              roughness={0.4}
+              metalness={0.22}
+            />
+          </mesh>
+        )}
+      </group>
+    );
+  }
+
   return (
     <group position={sign.position} rotation={[0, sign.rotationY, 0]} {...pointerHandlers(`sign-${sign.key}`, interactive, gesture, onHover, onSelect)}>
       <mesh position={[0, 0, board / 2]}>
@@ -665,14 +710,30 @@ function Signboard({
           <planeGeometry args={[sign.width, sign.height]} />
           <meshStandardMaterial
             map={texture}
-            emissive="#ffffff"
+            emissive="#d8bc72"
             emissiveMap={texture}
-            emissiveIntensity={hovered ? 0.5 : 0.24}
+            emissiveIntensity={hovered ? 0.45 : 0.18}
             roughness={0.4}
             metalness={0.22}
           />
         </mesh>
       )}
+    </group>
+  );
+}
+
+/** Solid entrance gate: blocks gallery interior until the route is selected. */
+function GateWall({ gate }: { gate: MuseumGate }) {
+  return (
+    <group position={gate.position} rotation={[0, gate.rotationY, 0]}>
+      <mesh position={[0, 0, 0]}>
+        <boxGeometry args={[gate.width, gate.height, 0.18]} />
+        <meshStandardMaterial color={STONE} roughness={0.95} metalness={0} />
+      </mesh>
+      <mesh position={[0, -gate.height / 2 + 0.04, 0.1]}>
+        <boxGeometry args={[gate.width - 0.12, 0.08, 0.02]} />
+        <meshStandardMaterial color="#cbbfae" roughness={0.9} metalness={0} />
+      </mesh>
     </group>
   );
 }
@@ -731,30 +792,6 @@ function LinkPlaque({
   );
 }
 
-/** The site's existing name and number, drawn with the page's own fonts (EN or NE). */
-function SitePlaque({ marker }: { marker: MuseumMarker }) {
-  const texture = useMuseumTextTexture({ number: marker.number, name: marker.name, lang: marker.lang }, true);
-  const invalidate = useThree((state) => state.invalidate);
-  useEffect(() => {
-    if (texture) invalidate();
-  }, [texture, invalidate]);
-  const depth = MUSEUM.plaqueDepth;
-  return (
-    <group position={marker.position} rotation={[0, marker.rotationY, 0]}>
-      <mesh>
-        <boxGeometry args={[MUSEUM.plaqueWidth, MUSEUM.plaqueHeight, depth]} />
-        <meshStandardMaterial color={IVORY} roughness={0.9} metalness={0} />
-      </mesh>
-      {texture && (
-        <mesh position={[0, 0, depth / 2 + 0.001]}>
-          <planeGeometry args={[MUSEUM.plaqueWidth - 0.08, MUSEUM.plaqueHeight - 0.06]} />
-          <meshBasicMaterial map={texture} transparent toneMapped={false} />
-        </mesh>
-      )}
-    </group>
-  );
-}
-
 /** The halls; navigation and selection are owned by MuseumCanvas. */
 export default function MuseumScene({
   world,
@@ -771,6 +808,7 @@ export default function MuseumScene({
   openWings,
   videoPaused,
   narrationPlaying,
+  openGates,
 }: SceneProps) {
   const item = { interactive, gesture, onHover, onSelect };
   return (
@@ -810,9 +848,6 @@ export default function MuseumScene({
                 {...item}
               />
             ))}
-            {segment.layout.markers.map((marker) => (
-              <SitePlaque key={marker.key} marker={marker} />
-            ))}
             {world.displays
               .filter((display) => display.seg === seg)
               .map((display) => (
@@ -829,6 +864,11 @@ export default function MuseumScene({
               .filter((sign) => sign.seg === seg)
               .map((sign) => (
                 <Signboard key={sign.key} sign={sign} hovered={hoverKey === `sign-${sign.key}`} {...item} />
+              ))}
+            {world.gates
+              .filter((gate) => gate.seg === seg && !openGates.has(gate.key))
+              .map((gate) => (
+                <GateWall key={gate.key} gate={gate} />
               ))}
             {world.links
               .filter((link) => link.seg === seg)

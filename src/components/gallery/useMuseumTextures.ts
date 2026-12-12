@@ -349,7 +349,7 @@ const SIGN_PX_PER_METRE = 380;
 export function drawMuseumSign(
   ctx: CanvasRenderingContext2D,
   label: string,
-  dir: -1 | 1,
+  dir: -1 | 0 | 1,
   fontFamily: string,
   width: number,
   height: number,
@@ -416,15 +416,18 @@ export function drawMuseumSign(
     ctx.fill();
   }
 
-  // No directional arrows on nameplates.
-  const cy = height / 2;
+  // Arrow (left/right) drawn below the site name when dir is not 0.
+  const hasArrow = dir !== 0;
+  const arrowH = hasArrow ? height * 0.16 : 0;
+  const arrowGap = hasArrow ? height * 0.08 : 0;
+  const cy = height / 2 - (arrowH + arrowGap) / 2;
 
   // The label, as large as the plate allows. A line break in the label starts a
   // second, slightly smaller part (e.g. a site's popular name); long parts wrap between words.
   const textLeft = inset * 1.6;
   const textRight = width - inset * 1.6;
   const maxWidth = textRight - textLeft;
-  const availableHeight = height - inset * 3;
+  const availableHeight = height - inset * 3 - (arrowH + arrowGap);
   const parts = label.split("\n");
   const fontAt = (px: number) => `700 ${Math.round(px)}px ${fontFamily}`;
   const wrap = (text: string, px: number): string[] => {
@@ -478,11 +481,33 @@ export function drawMuseumSign(
     });
     y += lineHeight;
   }
+
+  if (hasArrow) {
+    const arrowY = y + arrowGap + arrowH / 2;
+    const shaft = width * 0.16;
+    const head = arrowH * 0.55;
+    const cx = width / 2;
+    engrave(() => {
+      ctx.lineWidth = Math.max(2, height * 0.02);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - dir * shaft, arrowY);
+      ctx.lineTo(cx + dir * shaft, arrowY);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx + dir * shaft, arrowY);
+      ctx.lineTo(cx + dir * (shaft - head), arrowY - head * 0.7);
+      ctx.lineTo(cx + dir * (shaft - head), arrowY + head * 0.7);
+      ctx.closePath();
+      ctx.fill();
+    });
+  }
 }
 
 export function useMuseumSignTexture(
   label: string,
-  dir: -1 | 1,
+  dir: -1 | 0 | 1,
   widthMetres: number,
   heightMetres: number,
 ): THREE.CanvasTexture | null {

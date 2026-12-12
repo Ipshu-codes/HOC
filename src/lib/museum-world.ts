@@ -72,8 +72,8 @@ export interface MuseumDisplay {
 export interface MuseumSign {
   key: string;
   label: string;
-  /** -1: the arrow points left; +1: right. */
-  dir: -1 | 1;
+  /** -1: left arrow, 0: no arrow, +1: right arrow. */
+  dir: -1 | 0 | 1;
   seg: number;
   position: Vec3;
   rotationY: number;
@@ -81,6 +81,20 @@ export interface MuseumSign {
   height: number;
   /** The wing it leads into. */
   target: number;
+  /** "wall" = hanging plaque (default). "post" = floor post sign. */
+  variant?: "wall" | "post";
+  /** Gate opened/hidden when this sign is selected. */
+  gate?: string;
+}
+
+/** A solid entrance gate that blocks gallery view until selected. */
+export interface MuseumGate {
+  key: string;
+  seg: number;
+  position: Vec3;
+  rotationY: number;
+  width: number;
+  height: number;
 }
 
 /** A "Read About →" plaque: part of the signage, and a link to a page of the site. */
@@ -122,6 +136,7 @@ export interface MuseumWorld {
   displays: MuseumDisplay[];
   signs: MuseumSign[];
   links: MuseumLink[];
+  gates: MuseumGate[];
   listen: MuseumListen | null;
   /** Flat, ordered by photo index (the order of the accessible DOM frames and of PhotoView). */
   artworks: PlacedArtwork[];
@@ -294,7 +309,7 @@ export function buildHallWorld(rooms: MuseumRoomInput[], photos: GalleryPhoto[],
       carpet: [layout.path.start + 0.4, layout.path.end - 1.2],
     },
   ];
-  return { segments, displays: [], signs: [], links: [], listen: null, artworks: placeArtworks(segments), junction: null, junctionFrom: null };
+  return { segments, displays: [], signs: [], links: [], gates: [], listen: null, artworks: placeArtworks(segments), junction: null, junctionFrom: null };
 }
 
 /**
@@ -355,6 +370,7 @@ export function buildExhibitWorld(
 
   const signs: MuseumSign[] = [];
   const links: MuseumLink[] = [];
+  const gates: MuseumGate[] = [];
   const plaqueWidth = compact ? 1.8 : 2.2;
   const plaqueHeight = compact ? 0.44 : 0.52;
   // Room for a long, two-part name (Nanak Math's); both signs share the size so the pair stays even.
@@ -364,11 +380,22 @@ export function buildExhibitWorld(
   // Entrance far wall signboards: keep as-is (2 plates, 3 names each).
   const makeSide = (side: -1 | 1, sideWings: ExhibitInput["wings"]) => {
     if (sideWings.length === 0) return;
+
+    // Explicit visual order: [visitor-left, straight/center, visitor-right]
+    const order = side === -1
+      ? ["mhepi-ajima", "nanak-math", "siddhi-ganesh"]
+      : ["pyatho-ajima", "22-dhara", "koncha-dyo"];
+    const ordered = [...sideWings].sort((a, b) => {
+      const ai = order.indexOf(a.slug);
+      const bi = order.indexOf(b.slug);
+      return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
+    });
+
     const dirLabel = side === -1 ? "left-junction" : "right-junction";
     const target = segments.length; // connector segment index
     signs.push({
       key: dirLabel,
-      label: sideWings.map((w) => w.label).join("\n"),
+      label: ordered.map((w) => w.label).join("\n"),
       dir: side,
       seg: 0,
       position: pathPoint(entrance, end, side * (half / 2), compact ? 2.7 : 2.95),
@@ -376,13 +403,14 @@ export function buildExhibitWorld(
       width: signWidth,
       height: signHeight,
       target,
+      gate: `main-${dirLabel}`,
     });
 
-    // 1) Single empty connecting corridor (no photos), short straight walk.
-    const connectorLength = compact ? 4.8 : 6.2;
+    // 1) Short empty connecting corridor after selection (no photos/frames/nameplates).
+    const connectorLength = compact ? 3.8 : 4.6;
     const connectorLayout = buildMuseumLayout(rooms, [], lang, compact, {
       start: 0,
-      end: connectorLength,
+      end: connectorLength + 1.2,
       curvature: 0,
       walkStart: -2 * half,
       maxLights: 2,
@@ -394,74 +422,110 @@ export function buildExhibitWorld(
       z: -junctionS,
       yaw: (-side * Math.PI) / 2,
       site: null,
-      // Solid corridor walls on both sides; only the front end opens into the junction.
-      wallSpans: {
-        left: [0, connectorLength],
-        right: [0, connectorLength],
-      },
+      wallSpans: { left: [0, connectorLength], right: [0, connectorLength] },
       endPanel: false,
       endCap: false,
       carpet: [-half + carpetHalf, connectorLength],
     });
 
-    // 2) Three-way fork only AFTER the corridor: left / straight / right from one common junction.
+    // 2) Open central lobby (arrival area). Three gallery entrances are visible here.
     const baseYaw = (-side * Math.PI) / 2;
-    const forkAngle = compact ? 0.5 : 0.58;
-    // Common junction point (end of connector).
     const jx = side * (half + connectorLength);
     const jz = -junctionS;
-    const branchDefs = [
-      { yaw: baseYaw + forkAngle, dx: 0, dz: 0, carpetStart: 1.0, wallSpans: { left: [0, 999] as [number, number], right: [1.6, 999] as [number, number] } }, // visitor left (outer wall solid)
-      { yaw: baseYaw, dx: 0, dz: 0, carpetStart: 0.2, wallSpans: { left: [1.2, 999] as [number, number], right: [1.2, 999] as [number, number] } }, // straight
-      { yaw: baseYaw - forkAngle, dx: 0, dz: 0, carpetStart: 1.0, wallSpans: { left: [1.6, 999] as [number, number], right: [0, 999] as [number, number] } }, // visitor right (outer wall solid)
-    ];
+    const lobbyDepth = compact ? 3.0 : 3.8;
+    const spacing = 2 * half; // gallery width center-to-center (side-by-side)
+    const lateralOffsets = [-spacing, 0, spacing]; // left, center, right (visitor perspective)
     const carpetColors = ["#ffffff", "#f3e6d8", "#efe7dc"];
 
-    sideWings.forEach((wing, index) => {
+    const lobbyLayout = buildMuseumLayout(rooms, [], lang, compact, {
+      start: 0,
+      end: lobbyDepth,
+      curvature: 0,
+      walkStart: -0.2,
+      maxLights: 2,
+    });
+    const lobbySegIndex = segments.length;
+    segments.push({
+      key: side === -1 ? "left-lobby" : "right-lobby",
+      layout: lobbyLayout,
+      x: jx,
+      z: jz,
+      yaw: baseYaw,
+      site: null,
+      wallSpans: { left: [0, 0], right: [0, 0] }, // open so all three entrances are visible
+      endPanel: false,
+      endCap: false,
+      carpet: [0, lobbyDepth],
+    });
+
+    // 3) Three separate parallel galleries, one per heritage site.
+    const signLateralOffsets = [-(compact ? 2.55 : 3.1), 0, (compact ? 2.55 : 3.1)];
+    ordered.forEach((wing, index) => {
       const first = photos.findIndex((photo) => photo.site === wing.slug);
       const sitePhotos = photos.filter((photo) => photo.site === wing.slug);
-      const def = branchDefs[index] ?? branchDefs[1];
+      const lateral = lateralOffsets[index] ?? 0;
+      const signLateral = signLateralOffsets[index] ?? 0;
+      const isCenter = index === 1;
       const layout = buildMuseumLayout(rooms, sitePhotos, lang, compact, {
         indexOffset: first,
         start: 0,
-        startInset: 3.6,
-        curveSign: side,
-        straightStart: true,
-        walkStart: -2 * half,
+        startInset: 3.4,
+        curvature: 0,
+        walkStart: isCenter ? -0.2 : -lobbyDepth,
         maxLights: 3,
         minFrames: 20,
+        showMarkers: false,
       });
 
+      const originForward = lobbyDepth;
+      const originX = jx + side * originForward;
+      const originZ = jz + side * lateral;
       const wingSegIndex = segments.length;
       segments.push({
         key: `wing-${wing.slug}`,
         layout,
-        x: jx + def.dx,
-        z: jz + def.dz,
-        yaw: def.yaw,
+        x: originX,
+        z: originZ,
+        yaw: baseYaw,
         site: wing.slug,
-        // Keep junction open at the centre, but keep outer sides solid (no side passages).
         wallSpans: {
-          left: [def.wallSpans.left[0], layout.path.end],
-          right: [def.wallSpans.right[0], layout.path.end],
+          left: [0, layout.path.end],
+          right: [0, layout.path.end],
         },
         endPanel: true,
         endCap: true,
-        carpet: [def.carpetStart, layout.path.end - 1.2],
+        carpet: [0, layout.path.end - 1.2],
         carpetColor: carpetColors[index % carpetColors.length],
       });
 
-      // Small nameplate above each path entrance (no arrow), not blocking the way.
+      // Gate blocks left/right gallery interiors until selected. Center stays open/visible.
+      if (!isCenter) {
+        gates.push({
+          key: `gate-${wing.slug}`,
+          seg: wingSegIndex,
+          position: pathPoint(layout, 0.12, 0, 2.15),
+          rotationY: 0,
+          width: 2 * half,
+          height: 4.3,
+        });
+      }
+
+      // Floor-post nameplate in the lobby, in front of each gallery entrance (one row).
+      const gateKey = `gate-${wing.slug}`;
+      const arrowDir: -1 | 0 | 1 = index === 0 ? -1 : index === 2 ? 1 : 0;
       signs.push({
         key: `wing-sign-${wing.slug}`,
         label: wing.label,
-        dir: side,
-        seg: wingSegIndex,
-        position: pathPoint(layout, 1.0, 0, compact ? 3.35 : 3.55),
-        rotationY: 0,
-        width: compact ? 1.8 : 2.2,
-        height: compact ? 0.5 : 0.58,
+        dir: arrowDir,
+        seg: lobbySegIndex,
+        // y=0: post stands on floor; faces visitor arriving from connector (-s).
+        position: pathPoint(lobbyLayout, lobbyDepth - 0.75, signLateral, 0),
+        rotationY: Math.PI,
+        width: compact ? 1.0 : 1.15,
+        height: compact ? 0.42 : 0.48,
         target: wingSegIndex,
+        variant: "post",
+        gate: gateKey,
       });
     });
   };
@@ -515,6 +579,7 @@ export function buildExhibitWorld(
     displays,
     signs,
     links,
+    gates,
     listen: listenPlaque(segments, exhibit.narration, compact),
     artworks: placeArtworks(segments),
     junction: wings.length > 0 ? { x: 0, z: -junctionS } : null,

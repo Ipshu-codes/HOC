@@ -202,6 +202,8 @@ export interface MuseumLayoutOptions {
   maxLights?: number;
   /** Pad with black placeholder frames up to this count (for site wings). */
   minFrames?: number;
+  /** Render site-name wall markers. Defaults to true. */
+  showMarkers?: boolean;
 }
 
 export interface MuseumRoomInput {
@@ -429,7 +431,7 @@ export function buildMuseumLayout(
   };
 
   layout.artworks = slots.map((slot) => artwork(slot, layout, lang));
-  layout.markers = slots.flatMap((slot) => {
+  layout.markers = options.showMarkers === false ? [] : slots.flatMap((slot) => {
     if (!slot.marker) return [];
     const { marker } = slot;
     const lateral = marker.side * (innerHalfWidth + MUSEUM.plaqueDepth / 2 - MOUNT_CLEARANCE);
