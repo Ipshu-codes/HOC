@@ -353,6 +353,7 @@ export function drawMuseumSign(
   fontFamily: string,
   width: number,
   height: number,
+  fontScale = 1,
 ): void {
   // Warm brass, brushed horizontally, a little darker towards the edges.
   const base = ctx.createLinearGradient(0, 0, width, height);
@@ -447,7 +448,7 @@ export function drawMuseumSign(
   };
   // The largest type that fits, with each part on one line (wrapped = false) or wrapped between words.
   const layout = (wrapped: boolean) => {
-    let size = Math.round(height * (parts.length > 1 ? 0.3 : 0.42));
+    let size = Math.round(height * (parts.length > 1 ? 0.3 : 0.42) * fontScale);
     let lines: { text: string; px: number }[] = [];
     let total = 0;
     while (size > 8) {
@@ -510,6 +511,7 @@ export function useMuseumSignTexture(
   dir: -1 | 0 | 1,
   widthMetres: number,
   heightMetres: number,
+  fontScale = 1,
 ): THREE.CanvasTexture | null {
   const [texture, setTexture] = useState<THREE.CanvasTexture | null>(null);
   useEffect(() => {
@@ -529,7 +531,7 @@ export function useMuseumSignTexture(
       canvas.height = Math.round(heightMetres * SIGN_PX_PER_METRE);
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
-      drawMuseumSign(ctx, label, dir, fonts.heading, canvas.width, canvas.height);
+      drawMuseumSign(ctx, label, dir, fonts.heading, canvas.width, canvas.height, fontScale);
       created = new THREE.CanvasTexture(canvas);
       created.colorSpace = THREE.SRGBColorSpace;
       created.anisotropy = 8;
@@ -539,7 +541,7 @@ export function useMuseumSignTexture(
       cancelled = true;
       created?.dispose();
     };
-  }, [label, dir, widthMetres, heightMetres]);
+  }, [label, dir, widthMetres, heightMetres, fontScale]);
   return texture;
 }
 

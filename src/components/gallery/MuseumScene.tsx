@@ -643,7 +643,7 @@ function Signboard({
   onHover: (key: string | null) => void;
   onSelect: (key: string) => void;
 }) {
-  const texture = useMuseumSignTexture(sign.label, sign.dir, sign.width, sign.height);
+  const texture = useMuseumSignTexture(sign.label, sign.dir, sign.width, sign.height, sign.variant === "post" ? 1.15 : 1);
   const invalidate = useThree((state) => state.invalidate);
   useEffect(() => {
     invalidate();

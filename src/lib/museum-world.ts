@@ -459,7 +459,7 @@ export function buildExhibitWorld(
     });
 
     // 3) Three separate parallel galleries, one per heritage site.
-    const signLateralOffsets = [-(compact ? 2.55 : 3.1), 0, (compact ? 2.55 : 3.1)];
+    const signLateralOffsets = [-(compact ? 3.9 : 5.9), 0, compact ? 3.9 : 5.9];
     ordered.forEach((wing, index) => {
       const first = photos.findIndex((photo) => photo.site === wing.slug);
       const sitePhotos = photos.filter((photo) => photo.site === wing.slug);
